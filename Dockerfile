@@ -1,17 +1,29 @@
 # v0.8.7
 
 # Base node image
-FROM node:24.16.0-alpine AS node
+FROM node:24.16.0-bookworm-slim AS node
 
-RUN apk upgrade --no-cache
-RUN apk add --no-cache jemalloc
-RUN apk add --no-cache python3 py3-pip uv
+# Debian (glibc) base instead of Alpine (musl). The artifact-preview pipeline
+# needs a working headless LibreOffice to render PPTX/DOCX to PDF; Alpine's
+# libreoffice build core-dumps at startup (UNO RuntimeException, SIGABRT),
+# whereas Debian's works and converts a 1.3MB Savanta-template deck to a ~25KB
+# PDF. LibreOffice is installed here in the base image and activated at runtime
+# via the OFFICE_PREVIEW_LIBREOFFICE env var. libreoffice-impress (+ -core) is
+# enough for PPTX; add libreoffice-writer/-calc if you enable docx/xlsx too.
+# Fonts are required or rendered text comes out as tofu boxes.
+RUN apt-get update && apt-get upgrade -y \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        libjemalloc2 \
+        python3 python3-pip \
+        libreoffice-impress libreoffice-core \
+        fonts-dejavu fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
 
 # Set environment variable to use jemalloc
-ENV LD_PRELOAD=/usr/lib/libjemalloc.so.2
+ENV LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2
 
-# Add `uv` for extended MCP support
-COPY --from=ghcr.io/astral-sh/uv:0.9.5-python3.12-alpine /usr/local/bin/uv /usr/local/bin/uvx /bin/
+# Add `uv` for extended MCP support (glibc build to match the Debian base)
+COPY --from=ghcr.io/astral-sh/uv:0.9.5-python3.12-bookworm-slim /usr/local/bin/uv /usr/local/bin/uvx /bin/
 RUN uv --version
 
 # Set configurable max-old-space-size with default
