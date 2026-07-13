@@ -1,16 +1,18 @@
 import {
   AnthropicEffort,
+  ReasoningEffort,
   googleSettings,
   anthropicSettings,
   compactGoogleSchema,
   eAnthropicEffortSchema,
+  eReasoningEffortSchema,
 } from './schemas';
 
 describe('anthropicSettings', () => {
   describe('maxOutputTokens.reset()', () => {
     const { reset } = anthropicSettings.maxOutputTokens;
 
-    describe('Claude Sonnet 4.x models (64K limit)', () => {
+    describe('Claude Sonnet 4/4.5 models (64K limit)', () => {
       it('should return 64K for claude-sonnet-4', () => {
         expect(reset('claude-sonnet-4')).toBe(64000);
       });
@@ -19,8 +21,31 @@ describe('anthropicSettings', () => {
         expect(reset('claude-sonnet-4-5')).toBe(64000);
       });
 
-      it('should return 64K for claude-sonnet-4-6', () => {
-        expect(reset('claude-sonnet-4-6')).toBe(64000);
+      it('should return 64K for dated claude-sonnet-4', () => {
+        expect(reset('claude-sonnet-4-20250514')).toBe(64000);
+      });
+    });
+
+    describe('Claude Sonnet 4.6+ models (128K limit)', () => {
+      it('should return 128K for claude-sonnet-4-6', () => {
+        expect(reset('claude-sonnet-4-6')).toBe(128000);
+      });
+
+      it('should return 128K for claude-sonnet-4.6', () => {
+        expect(reset('claude-sonnet-4.6')).toBe(128000);
+      });
+
+      it('should return 128K for claude-sonnet-4-7', () => {
+        expect(reset('claude-sonnet-4-7')).toBe(128000);
+      });
+
+      it('should return 128K for claude-sonnet-4-9', () => {
+        expect(reset('claude-sonnet-4-9')).toBe(128000);
+      });
+
+      it('should return 128K for double-digit claude-sonnet-4 minors', () => {
+        expect(reset('claude-sonnet-4-10')).toBe(128000);
+        expect(reset('claude-sonnet-4.10')).toBe(128000);
       });
     });
 
@@ -261,9 +286,13 @@ describe('anthropicSettings', () => {
   describe('maxOutputTokens.set()', () => {
     const { set } = anthropicSettings.maxOutputTokens;
 
-    describe('Claude Sonnet and Haiku 4+ models (64K cap)', () => {
+    describe('Claude Sonnet 4/4.5 and Haiku 4+ models (64K cap)', () => {
       it('should cap at 64K for claude-sonnet-4 when value exceeds', () => {
         expect(set(100000, 'claude-sonnet-4')).toBe(64000);
+      });
+
+      it('should cap at 64K for dated claude-sonnet-4 when value exceeds', () => {
+        expect(set(100000, 'claude-sonnet-4-20250514')).toBe(64000);
       });
 
       it('should allow 50K for claude-sonnet-4', () => {
@@ -275,7 +304,28 @@ describe('anthropicSettings', () => {
       });
     });
 
-    describe('Claude Sonnet 5+ models (128K cap)', () => {
+    describe('Claude Sonnet 4.6+ models (128K cap)', () => {
+      it('should allow 100K for claude-sonnet-4-6', () => {
+        expect(set(100000, 'claude-sonnet-4-6')).toBe(100000);
+      });
+
+      it('should cap at 128K for claude-sonnet-4-6 when value exceeds', () => {
+        expect(set(150000, 'claude-sonnet-4-6')).toBe(128000);
+      });
+
+      it('should allow 100K for claude-sonnet-4.6', () => {
+        expect(set(100000, 'claude-sonnet-4.6')).toBe(100000);
+      });
+
+      it('should cap at 128K for claude-sonnet-4.6 when value exceeds', () => {
+        expect(set(150000, 'claude-sonnet-4.6')).toBe(128000);
+      });
+
+      it('should cap at 128K for double-digit claude-sonnet-4 minors', () => {
+        expect(set(100000, 'claude-sonnet-4-10')).toBe(100000);
+        expect(set(150000, 'claude-sonnet-4.10')).toBe(128000);
+      });
+
       it('should allow 100K for claude-sonnet-5', () => {
         expect(set(100000, 'claude-sonnet-5')).toBe(100000);
       });
@@ -517,5 +567,22 @@ describe('AnthropicEffort', () => {
 
   it('rejects unknown effort values', () => {
     expect(() => eAnthropicEffortSchema.parse('ultra')).toThrow();
+  });
+});
+
+describe('ReasoningEffort', () => {
+  it('exposes max as the highest OpenAI reasoning effort, after xhigh', () => {
+    expect(ReasoningEffort.max).toBe('max');
+    const keys = Object.keys(ReasoningEffort);
+    expect(keys.indexOf('max')).toBeGreaterThan(keys.indexOf('xhigh'));
+  });
+
+  it('accepts max through the zod schema', () => {
+    expect(eReasoningEffortSchema.parse('max')).toBe('max');
+    expect(eReasoningEffortSchema.parse(ReasoningEffort.max)).toBe('max');
+  });
+
+  it('still rejects unknown effort values', () => {
+    expect(() => eReasoningEffortSchema.parse('ultra')).toThrow();
   });
 });
